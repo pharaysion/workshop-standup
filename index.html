@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Workshop Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f0f2f5;
+  color: #111;
+  font-size: 13px;
+}
+
+/* ── Header ── */
+header {
+  background: #1b4332;
+  color: #fff;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.4px; }
+#hdr-date { font-size: 0.72rem; opacity: 0.6; }
+
+/* ── Page wrapper ── */
+.page { max-width: 1100px; margin: 24px auto; padding: 0 16px 60px; }
+
+/* ── Stats bar ── */
+.stats {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.stat {
+  background: #fff; border-radius: 10px;
+  padding: 12px 20px; flex: 1; min-width: 100px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,.07);
+}
+.stat .n { font-size: 1.7rem; font-weight: 700; }
+.stat .l { font-size: 0.68rem; color: #888; margin-top: 1px; text-transform: uppercase; letter-spacing: 0.6px; }
+.stat.s-total  .n { color: #1b4332; }
+.stat.s-active .n { color: #1a6fc4; }
+.stat.s-wait   .n { color: #c0392b; }
+.stat.s-ready  .n { color: #2e7d32; }
+
+/* ── Section block ── */
+.section { margin-bottom: 28px; }
+
+.sec-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 0;
+}
+.sec-label {
+  display: flex; align-items: center; gap: 8px;
+  background: #1b4332; color: #fff;
+  font-weight: 700; font-size: 0.88rem;
+  padding: 7px 16px; border-radius: 8px 8px 0 0;
+  cursor: pointer; user-select: none;
+  letter-spacing: 0.3px;
+}
+.sec-label .caret { font-size: 0.65rem; transition: transform .2s; }
+.sec-label.collapsed .caret { transform: rotate(-90deg); }
+.sec-count {
+  background: rgba(255,255,255,0.25);
+  border-radius: 20px; padding: 1px 8px;
+  font-size: 0.7rem; font-weight: 600;
+}
+.sec-rename {
+  background: none; border: none; color: rgba(255,255,255,0.6);
+  font-size: 0.7rem; cursor: pointer; padding: 0 4px;
+  margin-left: 4px;
+}
+.sec-rename:hover { color: #fff; }
+.sec-del {
+  background: none; border: none; color: rgba(255,255,255,0.4);
+  font-size: 0.75rem; cursor: pointer; margin-left: auto;
+  padding: 0 6px;
+}
+.sec-del:hover { color: #f08080; }
+
+/* Table wrapper */
+.tbl-wrap {
+  background: #fff;
+  border-radius: 0 8px 8px 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  overflow: hidden;
+}
+.tbl-wrap.hidden { display: none; }
+
+table {
+  width: 100%; border-collapse: collapse;
+}
+thead tr { background: #f7f7f7; border-bottom: 2px solid #e0e0e0; }
+thead th {
+  text-align: left; padding: 8px 10px;
+  font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.7px;
+  color: #444; white-space: nowrap;
+}
+th.c-num   { width: 54px; text-align: center; }
+th.c-plate { width: 90px; text-align: center; }
+th.c-car   { width: 70px; }
+th.c-tech  { width: 110px; }
+th.c-notes { /* flex */ }
+th.c-act   { width: 36px; }
+
+tbody tr {
+  border-bottom: 1px solid #ebebeb;
+  transition: background .1s;
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: #fafafa; }
+
+td { padding: 7px 10px; vertical-align: middle; }
+td.c-num   { text-align: center; font-weight: 600; color: #555; font-size: 0.8rem; }
+td.c-plate { text-align: center; font-weight: 700; }
+td.c-car   { color: #333; }
+td.c-client { font-weight: 500; }
+
+/* Editable cells */
+[contenteditable="true"] {
+  outline: none; cursor: text;
+  border-radius: 4px; min-width: 10px;
+  transition: background .15s;
+}
+[contenteditable="true"]:focus {
+  background: #fffde7;
+  box-shadow: 0 0 0 2px #f0c010;
+}
+
+/* Plate colors */
+.plate-blue   { color: #1a6fc4; }
+.plate-green  { color: #2e7d32; }
+.plate-orange { color: #d84315; }
+.plate-purple { color: #6a1b9a; }
+.plate-black  { color: #111; }
+
+/* Note status badges */
+.note-wrap { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+.note-text { flex: 1; min-width: 60px; }
+
+.badge {
+  display: inline-block; border-radius: 5px;
+  padding: 1px 7px; font-size: 0.65rem; font-weight: 700;
+  white-space: nowrap; letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+.badge.waiting { background: #fde8e8; color: #c0392b; }
+.badge.ready   { background: #e8f5e9; color: #2e7d32; }
+.badge.pending { background: #fff3cd; color: #856404; }
+.badge.urgent  { background: #fde8e8; color: #c0392b; }
+
+/* Status dot on row */
+tr.row-ready   { border-left: 3px solid #28a745; }
+tr.row-waiting { border-left: 3px solid #e74c3c; }
+tr.row-pending { border-left: 3px solid #f0a500; }
+tr.row-normal  { border-left: 3px solid transparent; }
+
+/* Status selector */
+.status-sel {
+  border: 1px solid #e0e0e0; border-radius: 6px;
+  padding: 3px 6px; font-size: 0.72rem;
+  background: #fff; color: #333; cursor: pointer;
+  outline: none;
+}
+.status-sel:focus { border-color: #1b4332; }
+
+/* Tech select */
+.tech-sel {
+  border: 1px solid #e0e0e0; border-radius: 6px;
+  padding: 3px 6px; font-size: 0.72rem;
+  background: #fff; color: #333; cursor: pointer;
+  outline: none; max-width: 100%;
+}
+.tech-sel:focus { border-color: #1b4332; }
+
+/* Delete row */
+.del-row {
+  background: none; border: none;
+  color: #ddd; cursor: pointer; font-size: 0.9rem;
+  line-height: 1; padding: 2px 4px;
+  transition: color .12s;
+}
+.del-row:hover { color: #e74c3c; }
+
+/* Add row button */
+.add-row-btn {
+  width: 100%; border: none; border-top: 1px dashed #ddd;
+  background: #fafafa; color: #aaa; font-size: 0.75rem;
+  padding: 7px; cursor: pointer; transition: background .12s, color .12s;
+  text-align: left; padding-left: 14px;
+}
+.add-row-btn:hover { background: #f0f7f3; color: #1b4332; }
+
+/* ── Add section ── */
+.add-section-area {
+  margin-top: 8px;
+}
+.add-sec-btn {
+  background: #fff; border: 2px dashed #c8d8d0;
+  border-radius: 8px; padding: 10px 20px;
+  color: #1b4332; font-size: 0.82rem; font-weight: 600;
+  cursor: pointer; transition: background .12s, border-color .12s;
+}
+.add-sec-btn:hover { background: #f0f7f3; border-color: #1b4332; }
+
+/* ── Techs manager ── */
+.techs-bar {
+  background: #fff; border-radius: 10px;
+  padding: 12px 16px; margin-bottom: 22px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.07);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.techs-title { font-size: 0.7rem; font-weight: 700; color: #888; text-transform: uppercase; letter-spacing: 0.6px; white-space: nowrap; }
+.tech-chip {
+  background: #f0f7f3; border: 1px solid #c8d8d0;
+  border-radius: 20px; padding: 3px 10px;
+  font-size: 0.75rem; color: #1b4332; font-weight: 600;
+  display: flex; align-items: center; gap: 4px;
+}
+.tech-chip button {
+  background: none; border: none; color: #aaa; cursor: pointer; font-size: 0.7rem; padding: 0;
+}
+.tech-chip button:hover { color: #e74c3c; }
+.add-tech-form { display: flex; gap: 6px; margin-left: auto; }
+.add-tech-form input {
+  border: 1px solid #ddd; border-radius: 6px;
+  padding: 4px 8px; font-size: 0.75rem; outline: none;
+  width: 130px;
+}
+.add-tech-form input:focus { border-color: #1b4332; }
+.add-tech-form button {
+  background: #1b4332; color: #fff; border: none;
+  border-radius: 6px; padding: 4px 12px;
+  font-size: 0.75rem; font-weight: 600; cursor: pointer;
+}
+.add-tech-form button:hover { opacity: 0.85; }
+
+/* ── Modal ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.35); z-index: 100;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: #fff; border-radius: 12px;
+  padding: 24px 28px; width: 340px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.18);
+}
+.modal h3 { font-size: 0.95rem; margin-bottom: 14px; }
+.modal input {
+  width: 100%; border: 1px solid #ddd; border-radius: 8px;
+  padding: 8px 12px; font-size: 0.85rem; outline: none; margin-bottom: 14px;
+}
+.modal input:focus { border-color: #1b4332; }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-btns button {
+  border: none; border-radius: 7px;
+  padding: 7px 18px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.btn-cancel { background: #f0f0f0; color: #555; }
+.btn-ok { background: #1b4332; color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#128296; Workshop Dashboard</h1>
+  <span id="hdr-date"></span>
+</header>
+
+<div class="page">
+
+  <!-- Stats -->
+  <div class="stats" id="stats-bar">
+    <div class="stat s-total"> <div class="n" id="st-total">0</div><div class="l">Total Jobs</div></div>
+    <div class="stat s-active"><div class="n" id="st-active">0</div><div class="l">Active</div></div>
+    <div class="stat s-wait">  <div class="n" id="st-wait">0</div>  <div class="l">Waiting</div></div>
+    <div class="stat s-ready"> <div class="n" id="st-ready">0</div> <div class="l">Ready</div></div>
+  </div>
+
+  <!-- Techs bar -->
+  <div class="techs-bar">
+    <span class="techs-title">Techs</span>
+    <div id="tech-chips"></div>
+    <form class="add-tech-form" onsubmit="addTech(event)">
+      <input name="tname" placeholder="Add technician..." />
+      <button type="submit">+ Add</button>
+    </form>
+  </div>
+
+  <!-- Sections -->
+  <div id="sections-root"></div>
+
+  <div class="add-section-area">
+    <button class="add-sec-btn" onclick="addSection()">+ Add Section</button>
+  </div>
+</div>
+
+<!-- Rename modal -->
+<div class="modal-overlay" id="rename-modal">
+  <div class="modal">
+    <h3>Rename Section</h3>
+    <input id="rename-input" placeholder="Section name" />
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-ok" onclick="doRename()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────────────────────
+function uid() { return Math.random().toString(36).slice(2,9); }
+function esc(s) {
+  return String(s||'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── State ────────────────────────────────────────────────────────────
+let data = { techs: [], sections: [] };
+
+function save() { localStorage.setItem('ws_v2', JSON.stringify(data)); }
+function load() {
+  const raw = localStorage.getItem('ws_v2');
+  if (raw) { data = JSON.parse(raw); return; }
+  // default seed data
+  data.techs = ['Marco','Khalid','Sami','Youssef'];
+  data.sections = [
+    {
+      id: uid(), name: 'On Ramp', collapsed: false,
+      jobs: [
+        { id:uid(), num:'570', client:'Mamoun',       car:'964-T', plate:'8788',  plateColor:'blue',   status:'normal',  notes:'Check CO',                                               tech:'' },
+        { id:uid(), num:'381', client:'Raymond R.',   car:'964',   plate:'14250', plateColor:'blue',   status:'pending', notes:'Install calipers, assemble suspension',                  tech:'' },
+        { id:uid(), num:'729', client:'David',        car:'911',   plate:'7525',  plateColor:'blue',   status:'waiting', notes:'1st service & oil leak, starter motor, waiting for tools',tech:'' },
+        { id:uid(), num:'715', client:'Alex',         car:'912',   plate:'4630',  plateColor:'black',  status:'normal',  notes:'AC condenser, front left, waiting for fittings & paint', tech:'' },
+        { id:uid(), num:'110', client:'Massimo RSR',  car:'911',   plate:'X',     plateColor:'black',  status:'urgent',  notes:'AC system, fuse box, fuel line connector, gear shifter',  tech:'' },
+        { id:uid(), num:'742', client:'Marcello',     car:'930',   plate:'14793', plateColor:'blue',   status:'normal',  notes:'AC system, paint condenser',                             tech:'' },
+        { id:uid(), num:'726', client:'Wael B.',      car:'911',   plate:'91157', plateColor:'blue',   status:'normal',  notes:'AC system, gearstick selector shaft & knob, noisy blower',tech:'' },
+        { id:uid(), num:'584', client:'Khalifa',      car:'964-T', plate:'55',    plateColor:'black',  status:'normal',  notes:'Align headlight',                                        tech:'' },
+        { id:uid(), num:'740', client:'Marwan',       car:'911',   plate:'91189', plateColor:'blue',   status:'waiting', notes:'Waiting for tool for mixture adjustment on ECU',         tech:'' },
+        { id:uid(), num:'741', client:'Raymond R.',   car:'964-T', plate:'91194', plateColor:'blue',   status:'normal',  notes:'Rear arm bushes, engine mount',                          tech:'' },
+        { id:uid(), num:'730', client:'Danial',       car:'911',   plate:'',      plateColor:'black',  status:'ready',   notes:'Not idling on cold, ready for delivery',                 tech:'' },
+        { id:uid(), num:'727', client:'Mubarak',      car:'993-T', plate:'',      plateColor:'black',  status:'pending', notes:'Pre-delivery inspection',                                tech:'' },
+        { id:uid(), num:'638', client:'Wael B.',      car:'356',   plate:'88435', plateColor:'blue',   status:'normal',  notes:'Window wiper, quality control, RTA passing',             tech:'' },
+        { id:uid(), num:'',   client:'Mo Almazroui', car:'993-T', plate:'',      plateColor:'black',  status:'normal',  notes:'Run engine dry',                                         tech:'' },
+        { id:uid(), num:'743', client:'Hadi',         car:'993-T', plate:'33888', plateColor:'blue',   status:'normal',  notes:'Sound from suspension',                                  tech:'' },
+      ]
+    }
+  ];
+  save();
+}
+
+// ── Render ───────────────────────────────────────────────────────────
+function render() {
+  renderTechs();
+  renderSections();
+  renderStats();
+}
+
+function renderTechs() {
+  const wrap = document.getElementById('tech-chips');
+  wrap.innerHTML = data.techs.map(t =>
+    `<div class="tech-chip">${esc(t)}<button onclick="removeTech('${esc(t)}')" title="Remove">&#x2715;</button></div>`
+  ).join('');
+  // refresh all tech selects
+  document.querySelectorAll('.tech-sel').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = techOptions(cur);
+  });
+}
+
+function techOptions(cur) {
+  return `<option value="">— tech —</option>` +
+    data.techs.map(t => `<option value="${esc(t)}" ${t===cur?'selected':''}>${esc(t)}</option>`).join('');
+}
+
+function renderSections() {
+  const root = document.getElementById('sections-root');
+  root.innerHTML = data.sections.map(sec => sectionHTML(sec)).join('');
+}
+
+function sectionHTML(sec) {
+  const jobs = sec.jobs || [];
+  const rows = jobs.map(j => jobRow(j, sec.id)).join('');
+  return `
+  <div class="section" id="sec-${sec.id}">
+    <div class="sec-header">
+      <div class="sec-label ${sec.collapsed?'collapsed':''}" onclick="toggleSection('${sec.id}')">
+        <span class="caret">&#9660;</span>
+        <span id="sec-name-${sec.id}">${esc(sec.name)}</span>
+        <span class="sec-count">${jobs.length}</span>
+        <button class="sec-rename" onclick="openRename(event,'${sec.id}')" title="Rename">&#9998;</button>
+        <button class="sec-del" onclick="deleteSection(event,'${sec.id}')" title="Delete section">&#x2715;</button>
+      </div>
+    </div>
+    <div class="tbl-wrap ${sec.collapsed?'hidden':''}">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-num">#</th>
+            <th class="c-client">Client</th>
+            <th class="c-car">Car</th>
+            <th class="c-plate">Plate</th>
+            <th class="c-notes">Notes</th>
+            <th class="c-tech">Tech</th>
+            <th class="c-act"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-${sec.id}">${rows}</tbody>
+      </table>
+      <button class="add-row-btn" onclick="addJob('${sec.id}')">+ Add job</button>
+    </div>
+  </div>`;
+}
+
+function jobRow(j, secId) {
+  const statusClass = {
+    normal:'row-normal', ready:'row-ready',
+    waiting:'row-waiting', pending:'row-pending', urgent:'row-waiting'
+  }[j.status] || 'row-normal';
+
+  const badge = {
+    ready:   `<span class="badge ready">Ready</span>`,
+    waiting: `<span class="badge waiting">Waiting</span>`,
+    pending: `<span class="badge pending">Pending</span>`,
+    urgent:  `<span class="badge urgent">Urgent</span>`,
+  }[j.status] || '';
+
+  return `
+  <tr class="${statusClass}" id="row-${j.id}">
+    <td class="c-num"><span contenteditable="true" onblur="updateJob('${secId}','${j.id}','num',this.textContent)">${esc(j.num)}</span></td>
+    <td class="c-client"><span contenteditable="true" onblur="updateJob('${secId}','${j.id}','client',this.textContent)">${esc(j.client)}</span></td>
+    <td class="c-car"><span contenteditable="true" onblur="updateJob('${secId}','${j.id}','car',this.textContent)">${esc(j.car)}</span></td>
+    <td class="c-plate">
+      <span contenteditable="true" class="plate-${j.plateColor||'black'}" onblur="updateJob('${secId}','${j.id}','plate',this.textContent)">${esc(j.plate)}</span>
+      <select class="status-sel" onchange="updatePlateColor('${secId}','${j.id}',this.value)" style="margin-left:4px;width:auto;font-size:0.65rem;padding:1px 3px;">
+        ${['black','blue','green','orange','purple'].map(c=>`<option value="${c}" ${j.plateColor===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </td>
+    <td class="c-notes">
+      <div class="note-wrap">
+        <span class="note-text" contenteditable="true" onblur="updateJob('${secId}','${j.id}','notes',this.textContent)">${esc(j.notes)}</span>
+        ${badge}
+      </div>
+    </td>
+    <td class="c-tech">
+      <select class="tech-sel" onchange="updateJob('${secId}','${j.id}','tech',this.value)">
+        ${techOptions(j.tech)}
+      </select>
+    </td>
+    <td class="c-act" style="display:flex;gap:3px;align-items:center;">
+      <select class="status-sel" title="Status" onchange="updateJob('${secId}','${j.id}','status',this.value)">
+        <option value="normal"  ${j.status==='normal'?'selected':''}>&#9632; Active</option>
+        <option value="pending" ${j.status==='pending'?'selected':''}>&#9650; Pending</option>
+        <option value="waiting" ${j.status==='waiting'?'selected':''}>&#9888; Waiting</option>
+        <option value="urgent"  ${j.status==='urgent'?'selected':''}>&#9888; Urgent</option>
+        <option value="ready"   ${j.status==='ready'?'selected':''}>&#10003; Ready</option>
+      </select>
+      <button class="del-row" onclick="deleteJob('${secId}','${j.id}')" title="Delete">&#x2715;</button>
+    </td>
+  </tr>`;
+}
+
+function renderStats() {
+  const all = data.sections.flatMap(s => s.jobs||[]);
+  document.getElementById('st-total').textContent  = all.length;
+  document.getElementById('st-active').textContent = all.filter(j=>j.status==='normal').length;
+  document.getElementById('st-wait').textContent   = all.filter(j=>j.status==='waiting'||j.status==='urgent').length;
+  document.getElementById('st-ready').textContent  = all.filter(j=>j.status==='ready').length;
+}
+
+// ── Actions ──────────────────────────────────────────────────────────
+function findSec(secId)       { return data.sections.find(s=>s.id===secId); }
+function findJob(secId, jobId){ return (findSec(secId)?.jobs||[]).find(j=>j.id===jobId); }
+
+function updateJob(secId, jobId, field, val) {
+  const j = findJob(secId, jobId);
+  if (!j) return;
+  j[field] = val.trim();
+  save();
+  // only re-render the whole section on status change (badge/row-class changes)
+  if (field === 'status') { renderSections(); renderStats(); }
+  else if (field === 'tech') { renderStats(); }
+  else renderStats();
+}
+
+function updatePlateColor(secId, jobId, color) {
+  const j = findJob(secId, jobId);
+  if (!j) return;
+  j.plateColor = color;
+  save();
+  // just update the span class
+  const row = document.getElementById('row-'+jobId);
+  if (row) {
+    const span = row.querySelector('.c-plate span[contenteditable]');
+    if (span) { span.className = 'plate-'+color; }
+  }
+}
+
+function addJob(secId) {
+  const sec = findSec(secId);
+  if (!sec) return;
+  sec.jobs.push({ id:uid(), num:'', client:'New Client', car:'', plate:'', plateColor:'black', status:'normal', notes:'', tech:'' });
+  save();
+  renderSections(); renderStats();
+}
+
+function deleteJob(secId, jobId) {
+  const sec = findSec(secId);
+  if (!sec) return;
+  sec.jobs = sec.jobs.filter(j=>j.id!==jobId);
+  save(); renderSections(); renderStats();
+}
+
+function addSection() {
+  data.sections.push({ id:uid(), name:'New Section', collapsed:false, jobs:[] });
+  save(); renderSections();
+}
+
+function deleteSection(e, secId) {
+  e.stopPropagation();
+  const sec = findSec(secId);
+  if (!sec) return;
+  if (sec.jobs.length && !confirm(`Delete "${sec.name}" and its ${sec.jobs.length} job(s)?`)) return;
+  data.sections = data.sections.filter(s=>s.id!==secId);
+  save(); renderSections(); renderStats();
+}
+
+function toggleSection(secId) {
+  const sec = findSec(secId);
+  if (!sec) return;
+  sec.collapsed = !sec.collapsed;
+  save();
+  const label = document.querySelector(`#sec-${secId} .sec-label`);
+  const wrap  = document.querySelector(`#sec-${secId} .tbl-wrap`);
+  if (label) label.classList.toggle('collapsed', sec.collapsed);
+  if (wrap)  wrap.classList.toggle('hidden', sec.collapsed);
+}
+
+// Rename modal
+let renamingId = null;
+function openRename(e, secId) {
+  e.stopPropagation();
+  renamingId = secId;
+  const sec = findSec(secId);
+  document.getElementById('rename-input').value = sec?.name || '';
+  document.getElementById('rename-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('rename-input').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('rename-modal').classList.remove('open');
+  renamingId = null;
+}
+function doRename() {
+  const val = document.getElementById('rename-input').value.trim();
+  if (!val || !renamingId) return closeModal();
+  const sec = findSec(renamingId);
+  if (sec) { sec.name = val; save(); }
+  const el = document.getElementById('sec-name-'+renamingId);
+  if (el) el.textContent = val;
+  const countEl = document.querySelector(`#sec-${renamingId} .sec-count`);
+  if (countEl) countEl.textContent = (sec?.jobs||[]).length;
+  closeModal();
+}
+document.getElementById('rename-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doRename();
+  if (e.key === 'Escape') closeModal();
+});
+
+// Techs
+function addTech(e) {
+  e.preventDefault();
+  const input = e.target.tname;
+  const name = input.value.trim();
+  if (!name || data.techs.includes(name)) return;
+  data.techs.push(name);
+  save(); renderTechs();
+  input.value = '';
+}
+function removeTech(name) {
+  data.techs = data.techs.filter(t=>t!==name);
+  data.sections.forEach(s=>(s.jobs||[]).forEach(j=>{ if(j.tech===name) j.tech=''; }));
+  save(); renderTechs(); renderSections();
+}
+
+// Date
+document.getElementById('hdr-date').textContent = new Date().toLocaleDateString('en-US',{
+  weekday:'long', year:'numeric', month:'long', day:'numeric'
+});
+
+// Boot
+load(); render();
+</script>
+</body>
+</html>
